@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#05070d">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon.png">
+<title>Eric's AJ</title>
+<style>
+:root{--bg:#05070d;--card:#0e1320;--line:#1d2638;--txt:#e9eef8;--dim:#8a96ad;--acc:#5ee0ff;--acc2:#8b7bff;--bad:#ff6b7a}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:radial-gradient(1200px 700px at 50% -10%,#14203a 0,var(--bg) 60%);color:var(--txt);font:16px/1.45 -apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,sans-serif}
+body{display:flex;flex-direction:column;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+header{display:flex;align-items:center;justify-content:space-between;padding:14px 18px 6px}
+header h1{margin:0;font-size:19px;letter-spacing:.3px}
+header h1 b{background:linear-gradient(90deg,var(--acc),var(--acc2));-webkit-background-clip:text;color:transparent}
+.icon{background:none;border:1px solid var(--line);color:var(--txt);border-radius:12px;min-width:44px;height:44px;font-size:18px}
+#status{font-size:13px;color:var(--dim);padding:0 18px}
+#log{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:10px 16px 16px;display:flex;flex-direction:column;gap:10px}
+.m{max-width:86%;padding:10px 13px;border-radius:16px;white-space:pre-wrap;word-wrap:break-word;user-select:text;-webkit-user-select:text}
+.u{align-self:flex-end;background:#1b2a4a}
+.a{align-self:flex-start;background:var(--card);border:1px solid var(--line)}
+.e{align-self:center;color:var(--bad);font-size:14px;text-align:center}
+.m img{display:block;max-width:100%;border-radius:10px;margin-bottom:6px}
+.hint{color:var(--dim);text-align:center;margin:auto 10px;font-size:15px}
+footer{padding:10px 14px 14px;display:flex;flex-direction:column;gap:10px}
+.row{display:flex;gap:8px;align-items:center}
+#text{flex:1;background:var(--card);border:1px solid var(--line);color:var(--txt);border-radius:14px;padding:12px;font-size:16px;min-height:46px}
+#talk{width:96px;height:96px;border-radius:50%;border:0;margin:0 auto;display:block;color:#001;font-weight:700;font-size:15px;
+ background:radial-gradient(circle at 35% 30%,#bff5ff,var(--acc) 45%,var(--acc2));box-shadow:0 0 30px #5ee0ff55}
+#talk.on{animation:pulse 1.1s infinite}
+#talk.busy{filter:grayscale(.6) brightness(.8)}
+@keyframes pulse{50%{box-shadow:0 0 55px #5ee0ffcc;transform:scale(1.05)}}
+.side{width:58px;height:58px;border-radius:50%;font-size:22px}
+dialog{background:var(--card);color:var(--txt);border:1px solid var(--line);border-radius:18px;width:min(92vw,440px);padding:18px}
+dialog::backdrop{background:#000a}
+dialog label{display:block;margin:12px 0 4px;color:var(--dim);font-size:14px}
+dialog input[type=text],dialog input[type=password]{width:100%;background:#070a12;border:1px solid var(--line);color:var(--txt);border-radius:10px;padding:10px;font-size:16px}
+.btn{background:linear-gradient(90deg,var(--acc),var(--acc2));border:0;border-radius:12px;padding:11px 16px;font-weight:700;color:#001;font-size:15px}
+.ghost{background:none;border:1px solid var(--line);color:var(--txt);border-radius:12px;padding:10px 14px;font-size:15px}
+#mem li{margin:4px 0;display:flex;justify-content:space-between;gap:8px}
+#mem button{background:none;border:0;color:var(--bad);font-size:15px}
+.small{font-size:13px;color:var(--dim)}
+</style>
+</head><body>
+<header><h1><b>Eric's AJ</b></h1><div class="row"><button class="icon" id="memBtn" aria-label="What AJ remembers">🧠</button><button class="icon" id="setBtn" aria-label="Settings">⚙︎</button></div></header>
+<div id="status">Starting…</div>
+<div id="log"><div class="hint" id="hint">Tap the circle and talk. With your glasses connected, AJ answers in your ear.<br><br>Say "remember …" and AJ keeps it on this phone. 📷 asks about a photo.</div></div>
+<footer>
+ <div class="row" style="justify-content:space-between">
+  <label class="icon side" style="display:flex;align-items:center;justify-content:center" aria-label="Ask about a photo">📷<input id="pic" type="file" accept="image/*" style="display:none"></label>
+  <button id="talk">Talk</button>
+  <button class="icon side" id="handsBtn" aria-label="Hands-free">🎧</button>
+ </div>
+ <form class="row" id="form"><input id="text" placeholder="Or type here" autocomplete="off" enterkeyhint="send"><button class="btn" type="submit">Send</button></form>
+</footer>
+
+<dialog id="setDlg">
+ <h3 style="margin:0">Settings</h3>
+ <label for="code">Access code (from Joshua)</label><input id="code" type="password" autocomplete="off">
+ <label><input type="checkbox" id="speakOn"> Speak answers out loud</label>
+ <label><input type="checkbox" id="handsOn"> Hands-free: keep listening after each answer</label>
+ <p class="small">Your conversations are not kept anywhere online. What AJ remembers stays on this phone.</p>
+ <p class="small" id="ver"></p>
+ <div class="row" style="justify-content:flex-end;margin-top:10px"><button class="ghost" id="clearBtn" type="button">Clear chat</button><button class="btn" id="saveBtn" type="button">Save</button></div>
+</dialog>
+<dialog id="memDlg">
+ <h3 style="margin:0">What AJ remembers</h3>
+ <ul id="mem" style="padding-left:18px"></ul>
+ <div class="row"><input id="memAdd" type="text" placeholder="Add something to remember" style="flex:1;background:#070a12;border:1px solid var(--line);color:var(--txt);border-radius:10px;padding:10px;font-size:16px"><button class="btn" id="memSave" type="button">Add</button></div>
+ <div class="row" style="justify-content:flex-end;margin-top:12px"><button class="ghost" id="memClose" type="button">Done</button></div>
+</dialog>
+
+<script>
+const VERSION = '1.0.0 (26 Dec 2026)';
+const RELAY = 'https://eric-aj-relay.moneydesk.workers.dev';
+const $ = id => document.getElementById(id);
+const S = { get: (k, d) => { try { const v = localStorage.getItem('eaj.' + k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } },
+            set: (k, v) => { try { localStorage.setItem('eaj.' + k, JSON.stringify(v)); } catch (e) {} } };
+let history = S.get('history', []), notes = S.get('notes', []), busy = false, rec = null, listening = false, pendingImg = null;
+const settings = Object.assign({ speak: true, hands: false }, S.get('settings', {}));
+$('ver').textContent = 'Version ' + VERSION;
+
+function status(t) { $('status').textContent = t; }
+function add(cls, text, img) {
+  $('hint') && $('hint').remove();
+  const d = document.createElement('div'); d.className = 'm ' + cls;
+  if (img) { const i = new Image(); i.src = img; d.appendChild(i); }
+  d.appendChild(document.createTextNode(text)); $('log').appendChild(d); $('log').scrollTop = $('log').scrollHeight; return d;
+}
+function render() { history.forEach(m => add(m.role === 'user' ? 'u' : 'a', m.text)); }
+
+// SPEAKING. iPhone sends speech to the glasses automatically when they are connected over Bluetooth.
+function speak(t) {
+  return new Promise(res => {
+    if (!settings.speak || !('speechSynthesis' in window)) return res();
+    try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(t); u.rate = 1.02; u.onend = u.onerror = () => res(); speechSynthesis.speak(u); } catch (e) { res(); }
+  });
+}
+
+// REMEMBERING, on this phone only.
+function memoryCommand(t) {
+  let m = /^(?:hey\s+)?(?:aj[,\s]+)?remember(?:\s+that)?\s+(.{3,200})$/i.exec(t.trim());
+  if (m) { notes.push(m[1].replace(/[.!]+$/, '')); S.set('notes', notes.slice(-40)); return 'Got it. I\'ll remember that.'; }
+  m = /^(?:aj[,\s]+)?forget\s+(?:about\s+)?(.{2,100})$/i.exec(t.trim());
+  if (m) { const k = m[1].toLowerCase().replace(/[.!]+$/, ''); const before = notes.length; notes = notes.filter(n => !n.toLowerCase().includes(k)); S.set('notes', notes);
+    return before > notes.length ? 'Done, I forgot that.' : 'I had nothing saved about that.'; }
+  if (/^(?:aj[,\s]+)?what do you remember\??$/i.test(t.trim())) return notes.length ? 'I remember: ' + notes.join('; ') + '.' : 'Nothing yet. Say "remember" and then what to keep.';
+  return null;
+}
+
+async function ask(text, img) {
+  if (busy || !text.trim()) return;
+  const local = memoryCommand(text);
+  add('u', text, img);
+  if (local) { add('a', local); history.push({ role: 'user', text }, { role: 'assistant', text: local }); save(); await speak(local); return afterAnswer(); }
+  const code = S.get('code', '');
+  if (!code) { add('e', 'Enter the access code in Settings first (EG-CODE).'); return openSettings(); }
+  busy = true; $('talk').classList.add('busy'); status('Thinking…');
+  history.push({ role: 'user', text });
+  const body = { messages: history.slice(-10), notes, when: new Date().toLocaleString() };
+  if (img) body.image = img;
+  let reply = '', err = '';
+  try {
+    const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 45000);
+    const r = await fetch(RELAY + '/ask', { method: 'POST', headers: { 'content-type': 'application/json', 'x-access-code': code }, body: JSON.stringify(body), signal: ctl.signal });
+    clearTimeout(t);
+    const j = await r.json().catch(() => ({}));
+    if (r.ok && j.text) { reply = j.text; status('Ready · $' + j.left_today + ' left today'); }
+    else err = (j.error && j.error.message || 'Something went wrong.') + ' (' + (j.error && j.error.code || 'EG-HTTP-' + r.status) + ')';
+  } catch (e) { err = (e.name === 'AbortError' ? 'That took too long. Try again.' : 'No connection. Check the internet and try again.') + ' (' + (e.name === 'AbortError' ? 'EG-TIMEOUT' : 'EG-NETWORK') + ')'; }
+  busy = false; $('talk').classList.remove('busy');
+  if (reply) { add('a', reply); history.push({ role: 'assistant', text: reply }); save(); await speak(reply); }
+  else { history.pop(); add('e', err); status('Ready'); await speak(err.replace(/\(EG-[A-Z0-9-]+\)/, '')); }
+  afterAnswer();
+}
+function save() { history = history.slice(-30); S.set('history', history); }
+function afterAnswer() { if (settings.hands && !listening) setTimeout(listen, 350); }
+
+// LISTENING. Safari on iPhone has speech recognition built in; the glasses' microphones are used when connected.
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+function listen() {
+  if (!SR) { add('e', 'Voice is not available in this browser. Open this page in Safari, or type instead (EG-NOVOICE).'); return; }
+  if (listening) { try { rec.stop(); } catch (e) {} return; }
+  if ('speechSynthesis' in window) speechSynthesis.cancel();
+  rec = new SR(); rec.lang = 'en-US'; rec.interimResults = true; rec.continuous = false;
+  let finalText = '';
+  rec.onresult = e => { let t = ''; for (const r of e.results) t += r[0].transcript; finalText = t; status('“' + t + '”'); };
+  rec.onerror = e => { if (e.error === 'not-allowed') add('e', 'Microphone is blocked. Allow it in Settings › Safari › Microphone (EG-MIC).'); };
+  rec.onend = () => { listening = false; $('talk').classList.remove('on'); $('talk').textContent = 'Talk';
+    const t = finalText.trim(); const img = pendingImg; pendingImg = null; if (t) ask(t, img); else status('Ready'); };
+  try { rec.start(); listening = true; $('talk').classList.add('on'); $('talk').textContent = 'Listening'; status('Listening…'); } catch (e) { listening = false; }
+}
+
+// PHOTOS: from the glasses (they save to the phone's Photos through the Meta AI app) or the phone camera.
+function shrink(file) {
+  return new Promise((res, rej) => { const i = new Image(); i.onload = () => { const s = Math.min(1, 1280 / Math.max(i.width, i.height));
+    const c = document.createElement('canvas'); c.width = Math.round(i.width * s); c.height = Math.round(i.height * s);
+    c.getContext('2d').drawImage(i, 0, 0, c.width, c.height); URL.revokeObjectURL(i.src); res(c.toDataURL('image/jpeg', 0.8)); };
+    i.onerror = () => rej(new Error('bad image')); i.src = URL.createObjectURL(file); });
+}
+$('pic').addEventListener('change', async e => {
+  const f = e.target.files && e.target.files[0]; e.target.value = ''; if (!f) return;
+  try { const img = await shrink(f); const t = $('text').value.trim(); $('text').value = '';
+    if (t) ask(t, img); else { pendingImg = img; ask('What am I looking at?', img); pendingImg = null; } }
+  catch (err) { add('e', 'That photo could not be read. Try another (EG-IMAGE).'); }
+});
+
+$('talk').addEventListener('click', listen);
+$('form').addEventListener('submit', e => { e.preventDefault(); const t = $('text').value; $('text').value = ''; ask(t); });
+$('handsBtn').addEventListener('click', () => { settings.hands = !settings.hands; S.set('settings', settings); hands(); if (settings.hands && !listening) listen(); });
+function hands() { $('handsBtn').style.borderColor = settings.hands ? 'var(--acc)' : ''; $('handsBtn').title = settings.hands ? 'Hands-free on' : 'Hands-free off'; }
+function openSettings() { $('code').value = S.get('code', ''); $('speakOn').checked = settings.speak; $('handsOn').checked = settings.hands; $('setDlg').showModal(); }
+$('setBtn').addEventListener('click', openSettings);
+$('saveBtn').addEventListener('click', () => { S.set('code', $('code').value.trim()); settings.speak = $('speakOn').checked; settings.hands = $('handsOn').checked; S.set('settings', settings); hands(); $('setDlg').close(); check(); });
+$('clearBtn').addEventListener('click', () => { history = []; save(); $('log').innerHTML = ''; $('setDlg').close(); });
+function drawMem() { const ul = $('mem'); ul.innerHTML = ''; if (!notes.length) ul.innerHTML = '<li class="small">Nothing yet.</li>';
+  notes.forEach((n, i) => { const li = document.createElement('li'); li.textContent = n; const b = document.createElement('button'); b.textContent = 'Remove';
+    b.onclick = () => { notes.splice(i, 1); S.set('notes', notes); drawMem(); }; li.appendChild(b); ul.appendChild(li); }); }
+$('memBtn').addEventListener('click', () => { drawMem(); $('memDlg').showModal(); });
+$('memSave').addEventListener('click', () => { const v = $('memAdd').value.trim(); if (v) { notes.push(v.slice(0, 200)); S.set('notes', notes.slice(-40)); $('memAdd').value = ''; drawMem(); } });
+$('memClose').addEventListener('click', () => $('memDlg').close());
+
+async function check() {
+  try { const r = await fetch(RELAY + '/'); const j = await r.json();
+    status(j.open ? 'Ready · $' + j.left_today + ' left today' : 'Resting until midnight (daily limit reached)'); }
+  catch (e) { status('Offline: no connection to AJ (EG-NETWORK)'); }
+}
+render(); hands(); check();
+if (!S.get('code', '')) setTimeout(openSettings, 400);
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+</script>
+</body></html>
