@@ -6,6 +6,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#05070d">
 <link rel="manifest" href="manifest.json">
+<link rel="preconnect" href="https://eric-aj-relay.moneydesk.workers.dev" crossorigin>
 <link rel="apple-touch-icon" href="icon.png">
 <title>Eric's AJ</title>
 <style>
@@ -98,7 +99,7 @@ dialog select{background:#070a12;color:var(--txt);border:1px solid var(--line);b
  <div class="row" style="justify-content:flex-end;margin-top:12px"><button class="ghost" id="savedClose" type="button">Done</button></div>
 </dialog>
 <script>
-const VERSION = '1.3.0 (26 Dec 2026)';
+const VERSION = '1.4.0 (26 Dec 2026)';
 const RELAY = 'https://eric-aj-relay.moneydesk.workers.dev';
 const $ = id => document.getElementById(id);
 const S = { get: (k, d) => { try { const v = localStorage.getItem('eaj.' + k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } },
@@ -163,6 +164,19 @@ function speak(t) {
   });
 }
 
+// SPEAKING AS IT ARRIVES: each finished sentence is queued as soon as it is written, so AJ starts talking
+// while the rest of the answer is still coming. iPhone plays queued utterances one after another.
+let queued = 0, queueDone = null;
+function sayPiece(t) {
+  if (!settings.speak || !('speechSynthesis' in window) || !t.trim()) return;
+  try { const u = new SpeechSynthesisUtterance(t.replace(/\bIdea:/, 'Idea.')); const v = voices().find(v => v.name === settings.voice) || bestVoice();
+    if (v) { u.voice = v; u.lang = v.lang; } u.rate = settings.rate; u.pitch = 1; queued++;
+    const end = () => { if (--queued <= 0) { queued = 0; queueDone && queueDone(); } };
+    const guard = setTimeout(end, 4000 + t.length * 90); u.onend = u.onerror = () => { clearTimeout(guard); end(); };
+    speechSynthesis.speak(u); } catch (e) {}
+}
+const spoken = () => new Promise(res => { if (!queued) return res(); queueDone = () => { queueDone = null; res(); }; });
+
 // ── commands handled on the phone ──
 function localCommand(t) {
   const s = t.trim();
@@ -199,20 +213,69 @@ async function ask(text, img) {
   if (!settings.ideas) body.messages[body.messages.length - 1].text += '\n(No "Idea:" suggestions, please.)';
   if (img) body.image = img;
   if (settings.loc) { const l = await where(); if (l) body.loc = l; }
-  let r = await post('/ask', body);
-  if (!r.ok && (r.net || r.status >= 500) && !(r.j && r.j.error && /EG-(CAP|KEY|CODE)/.test(r.j.error.code))) { status('Trying again…'); await new Promise(z => setTimeout(z, 1500)); r = await post('/ask', body); }
+  S.set('pending', { text, at: Date.now(), img: img ? 1 : 0 });   // finished on return if he leaves mid-answer
+  body.stream = true;
+  hiddenDuring = document.visibilityState === 'hidden';
+  let r = await streamAsk(body);
+  if (!r.ok && !r.got && (r.net || r.status >= 500) && !/EG-(CAP|KEY|CODE)/.test(r.code || '')) { status('Trying again…'); await new Promise(z => setTimeout(z, 1200)); r = await streamAsk(body); }
   busy = false; $('talk').classList.remove('busy');
-  if (r.ok && r.j.text) {
-    add('a', r.j.text); chat.push({ role: 'assistant', text: r.j.text }); persist(); status('Ready · $' + r.j.left_today + ' left today');
+  if (r.ok && r.text) {
+    S.set('pending', null);
+    chat.push({ role: 'assistant', text: r.text }); persist(); status('Ready · $' + r.left + ' left today');
     sinceLearn++; S.set('sinceLearn', sinceLearn); if (sinceLearn >= 4) learn();
-    await speak(r.j.text);
+    await spoken();
   } else {
-    chat.pop(); persist();
-    const err = r.net ? (r.net === 'EG-TIMEOUT' ? 'That took too long. Try again.' : 'No connection. Check the internet and try again.') + ' (' + r.net + ')'
-                      : ((r.j.error && r.j.error.message) || 'Something went wrong.') + ' (' + ((r.j.error && r.j.error.code) || 'EG-HTTP-' + r.status) + ')';
+    chat.pop(); persist(); if (r.bubble) r.bubble.remove();
+    if ((r.net || r.code === 'EG-STREAM') && (hiddenDuring || document.visibilityState === 'hidden')) { status('Paused · AJ will finish when you come back'); return; }   // he left the app: keep it for later
+    S.set('pending', null);
+    const err = r.net ? (r.net === 'EG-TIMEOUT' ? 'That took too long. Try again.' : 'No connection. Check the internet and try again.') + ' (' + r.net + ')' : (r.msg || 'Something went wrong.') + ' (' + (r.code || 'EG-HTTP-' + r.status) + ')';
     add('e', err); status('Ready'); await speak(err.replace(/\(EG-[A-Z0-9-]+\)/, ''));
   }
   after();
+}
+// One streamed answer: the words appear and are spoken as they arrive.
+let hiddenDuring = false;
+async function streamAsk(body) {
+  const ctl = new AbortController(); let t = setTimeout(() => ctl.abort(), 45000);
+  let r; try { r = await fetch(RELAY + '/ask', { method: 'POST', headers: { 'content-type': 'application/json', 'x-access-code': S.get('code', '') }, body: JSON.stringify(body), signal: ctl.signal }); }
+  catch (e) { clearTimeout(t); return { ok: false, net: e.name === 'AbortError' ? 'EG-TIMEOUT' : 'EG-NETWORK' }; }
+  if (!r.ok || !/ndjson/.test(r.headers.get('content-type') || '')) {
+    clearTimeout(t); const j = await r.json().catch(() => ({}));
+    if (r.ok && j.text) { const bubble = add('a', j.text); sayPiece(j.text); return { ok: true, text: j.text, left: j.left_today, bubble }; }
+    return { ok: false, status: r.status, code: j.error && j.error.code, msg: j.error && j.error.message };
+  }
+  const rd = r.body.getReader(), dec = new TextDecoder(); let buf = '', text = '', said = 0, bubble = null, node = null, left = '', got = false, code = '', msg = '';
+  try {
+    for (;;) {
+      const { value, done } = await rd.read(); if (done) break;
+      clearTimeout(t); t = setTimeout(() => ctl.abort(), 30000);   // a stall, not a long answer, is what times out
+      buf += dec.decode(value, { stream: true }); let i;
+      while ((i = buf.indexOf('\n')) >= 0) {
+        const line = buf.slice(0, i); buf = buf.slice(i + 1); if (!line.trim()) continue;
+        let o; try { o = JSON.parse(line); } catch (e) { continue; }
+        if (o.t) {
+          got = true; text += o.t;
+          if (!bubble) { bubble = add('a', ''); node = bubble.childNodes[0]; status('Answering…'); }
+          node.textContent = text; $('log').scrollTop = $('log').scrollHeight;
+          const m = /^[\s\S]*[.!?](?=\s|$)/.exec(text.slice(said));   // speak every finished sentence at once
+          if (m && m[0].trim().length > 1) { sayPiece(m[0]); said += m[0].length; }
+        }
+        if (o.error) { code = o.error.code; msg = o.error.message; }
+        if (o.done) left = o.left_today;
+      }
+    }
+  } catch (e) { clearTimeout(t); return { ok: false, got, bubble, net: e.name === 'AbortError' ? 'EG-TIMEOUT' : 'EG-NETWORK' }; }
+  clearTimeout(t);
+  if (text.slice(said).trim()) sayPiece(text.slice(said));
+  if (!text.trim()) return { ok: false, got, bubble, code: code || 'EG-EMPTY', msg: msg || 'AJ had no answer that time. Try again.' };
+  if (bubble) { bubble.remove(); bubble = add('a', text.trim()); }   // redraw with Save / Copy / Share
+  return { ok: true, text: text.trim(), left, bubble };
+}
+// PICK UP WHERE HE LEFT OFF: a question cut off by leaving the app is finished when he comes back.
+function resume() {
+  const p = S.get('pending', null);
+  if (!p || busy || Date.now() - p.at > 15 * 60000) { if (p && Date.now() - p.at > 15 * 60000) S.set('pending', null); return false; }
+  S.set('pending', null); status('Finishing your last question…'); ask(p.text); return true;
 }
 // LEARNING HIM: every few answers, the recent talk goes to /learn and comes back as an updated profile and notes.
 async function learn() {
@@ -267,11 +330,19 @@ async function keepAwake(on) {
   try { if (on && 'wakeLock' in navigator && !wake) { wake = await navigator.wakeLock.request('screen'); wake.addEventListener('release', () => { wake = null; }); }
         if (!on && wake) { await wake.release(); wake = null; } } catch (e) {}
 }
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { if (settings.hands) keepAwake(true); check(); } });
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'hidden') { hiddenDuring = true; return; }
+  check(); $('log').scrollTop = $('log').scrollHeight;
+  if (resume()) return;
+  if (settings.hands) { keepAwake(true); if (!listening && !busy) setTimeout(listen, 500); }
+});
 function hands() { $('handsBtn').style.borderColor = settings.hands ? 'var(--acc)' : ''; $('handsBtn').title = settings.hands ? 'Hands-free on' : 'Hands-free off'; keepAwake(settings.hands); }
 
 $('talk').addEventListener('click', listen);
-$('form').addEventListener('submit', e => { e.preventDefault(); const t = $('text').value; $('text').value = ''; ask(t); });
+$('form').addEventListener('submit', e => { e.preventDefault(); const t = $('text').value; $('text').value = ''; S.set('draft', ''); ask(t); });
+// HIS UNSENT WORDS STAY: what he was typing is there when he comes back.
+$('text').addEventListener('input', () => S.set('draft', $('text').value));
+$('text').value = S.get('draft', '');
 $('handsBtn').addEventListener('click', () => { settings.hands = !settings.hands; S.set('settings', settings); hands(); if (settings.hands && !listening) listen(); });
 
 // ── settings ──
@@ -327,7 +398,7 @@ async function check() {
 }
 window.addEventListener('online', check); window.addEventListener('offline', check);
 document.body.classList.toggle('big', settings.big);
-render(); hands(); check();
+render(); hands(); check(); setTimeout(resume, 600); $('log').scrollTop = $('log').scrollHeight;
 if (!S.get('code', '')) setTimeout(openSettings, 400);
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 </script>
