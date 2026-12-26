@@ -43,11 +43,21 @@ dialog input[type=text],dialog input[type=password]{width:100%;background:#070a1
 #mem li{margin:4px 0;display:flex;justify-content:space-between;gap:8px}
 #mem button{background:none;border:0;color:var(--bad);font-size:15px}
 .small{font-size:13px;color:var(--dim)}
+
+.acts{display:flex;gap:6px;margin-top:6px}
+.acts button{background:none;border:1px solid var(--line);color:var(--dim);border-radius:9px;font-size:12px;padding:4px 8px;min-height:30px}
+.acts button.on{color:var(--acc);border-color:var(--acc)}
+body.big{font-size:19px} body.big .m{font-size:19px}
+dialog select,dialog input[type=range]{width:100%;margin-top:4px}
+dialog select{background:#070a12;color:var(--txt);border:1px solid var(--line);border-radius:10px;padding:9px;font-size:16px}
+#saved li{margin:8px 0;border-bottom:1px solid var(--line);padding-bottom:8px;white-space:pre-wrap;user-select:text;-webkit-user-select:text}
+.tabs{display:flex;gap:6px;margin:10px 0}
+.tabs button{flex:1}
 </style>
 </head><body>
-<header><h1><b>Eric's AJ</b></h1><div class="row"><button class="icon" id="memBtn" aria-label="What AJ remembers">🧠</button><button class="icon" id="setBtn" aria-label="Settings">⚙︎</button></div></header>
+<header><h1><b>Eric's AJ</b></h1><div class="row"><button class="icon" id="savedBtn" aria-label="Saved items">📌</button><button class="icon" id="memBtn" aria-label="What AJ knows about you">🧠</button><button class="icon" id="setBtn" aria-label="Settings">⚙︎</button></div></header>
 <div id="status">Starting…</div>
-<div id="log"><div class="hint" id="hint">Tap the circle and talk. With your glasses connected, AJ answers in your ear.<br><br>Say "remember …" and AJ keeps it on this phone. 📷 asks about a photo.</div></div>
+<div id="log"><div class="hint" id="hint">Tap the circle and talk. With your glasses connected, AJ answers in your ear.<br><br>AJ learns you as you go. Say "remember …" to keep something, or "save that" to pin an answer. 📷 asks about a photo.</div></div>
 <footer>
  <div class="row" style="justify-content:space-between">
   <label class="icon side" style="display:flex;align-items:center;justify-content:center" aria-label="Ask about a photo">📷<input id="pic" type="file" accept="image/*" style="display:none"></label>
@@ -62,99 +72,173 @@ dialog input[type=text],dialog input[type=password]{width:100%;background:#070a1
  <label for="code">Access code (from Joshua)</label><input id="code" type="password" autocomplete="off">
  <label><input type="checkbox" id="speakOn"> Speak answers out loud</label>
  <label><input type="checkbox" id="handsOn"> Hands-free: keep listening after each answer</label>
- <p class="small">Your conversations are not kept anywhere online. What AJ remembers stays on this phone.</p>
+ <label><input type="checkbox" id="ideasOn"> Short ideas when I'm planning something</label>
+ <label><input type="checkbox" id="locOn"> Use my location (for weather and places)</label>
+ <label><input type="checkbox" id="bigOn"> Bigger text</label>
+ <label for="voiceSel">AJ's voice</label><select id="voiceSel"></select>
+ <label for="rate">Speaking speed</label><input id="rate" type="range" min="0.8" max="1.3" step="0.05">
+ <div class="row" style="margin-top:12px;gap:8px;flex-wrap:wrap"><button class="ghost" id="testVoice" type="button">Test voice</button><button class="ghost" id="backupBtn" type="button">Back up my AJ</button><label class="ghost" style="display:inline-flex;align-items:center">Restore<input id="restoreIn" type="file" accept="application/json,.json" style="display:none"></label></div>
+ <p class="small">Nothing you say is kept online. What AJ knows about you stays on this phone. Back it up before changing phones.</p>
  <p class="small" id="ver"></p>
  <div class="row" style="justify-content:flex-end;margin-top:10px"><button class="ghost" id="clearBtn" type="button">Clear chat</button><button class="btn" id="saveBtn" type="button">Save</button></div>
 </dialog>
 <dialog id="memDlg">
- <h3 style="margin:0">What AJ remembers</h3>
+ <h3 style="margin:0">What AJ knows about you</h3>
+ <p class="small">AJ learns this as you talk. You can change or remove anything.</p>
+ <label for="profile">How you think and what you're working on</label>
+ <textarea id="profile" rows="5" style="width:100%;background:#070a12;border:1px solid var(--line);color:var(--txt);border-radius:10px;padding:10px;font-size:15px"></textarea>
+ <label>Things to remember</label>
  <ul id="mem" style="padding-left:18px"></ul>
  <div class="row"><input id="memAdd" type="text" placeholder="Add something to remember" style="flex:1;background:#070a12;border:1px solid var(--line);color:var(--txt);border-radius:10px;padding:10px;font-size:16px"><button class="btn" id="memSave" type="button">Add</button></div>
  <div class="row" style="justify-content:flex-end;margin-top:12px"><button class="ghost" id="memClose" type="button">Done</button></div>
 </dialog>
-
+<dialog id="savedDlg">
+ <h3 style="margin:0">Saved</h3>
+ <ul id="saved" style="padding-left:0;list-style:none;max-height:60vh;overflow:auto"></ul>
+ <div class="row" style="justify-content:flex-end;margin-top:12px"><button class="ghost" id="savedClose" type="button">Done</button></div>
+</dialog>
 <script>
-const VERSION = '1.1.0 (26 Dec 2026)';
+const VERSION = '1.2.0 (26 Dec 2026)';
 const RELAY = 'https://eric-aj-relay.moneydesk.workers.dev';
 const $ = id => document.getElementById(id);
 const S = { get: (k, d) => { try { const v = localStorage.getItem('eaj.' + k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } },
             set: (k, v) => { try { localStorage.setItem('eaj.' + k, JSON.stringify(v)); } catch (e) {} } };
-let history = S.get('history', []), notes = S.get('notes', []), busy = false, rec = null, listening = false, pendingImg = null;
-const settings = Object.assign({ speak: true, hands: false }, S.get('settings', {}));
+let chat = S.get('history', []), notes = S.get('notes', []), profile = S.get('profile', ''), saved = S.get('saved', []);
+let busy = false, rec = null, listening = false, silentTries = 0, sinceLearn = S.get('sinceLearn', 0), loc = null, wake = null;
+const settings = Object.assign({ speak: true, hands: false, ideas: true, loc: false, big: false, voice: '', rate: 1.02 }, S.get('settings', {}));
 $('ver').textContent = 'Version ' + VERSION;
 
+// THE LINK CARRIES THE CODE: read from after # (never sent to a server), saved, wiped from the address bar.
+(() => { const m = /[#&]code=([A-Za-z0-9-]{16,64})/.exec(location.hash); if (m) { S.set('code', m[1]); window.history.replaceState(null, '', location.pathname); } })();
+
 function status(t) { $('status').textContent = t; }
+function persist() { chat = chat.slice(-40); S.set('history', chat); }
+function toast(t) { status(t); setTimeout(check, 2500); }
+
+// ── one message on screen, with Save / Copy / Share under AJ's answers ──
 function add(cls, text, img) {
   $('hint') && $('hint').remove();
   const d = document.createElement('div'); d.className = 'm ' + cls;
   if (img) { const i = new Image(); i.src = img; d.appendChild(i); }
-  d.appendChild(document.createTextNode(text)); $('log').appendChild(d); $('log').scrollTop = $('log').scrollHeight; return d;
+  d.appendChild(document.createTextNode(text));
+  if (cls === 'a') {
+    const a = document.createElement('div'); a.className = 'acts';
+    const b = (label, fn) => { const x = document.createElement('button'); x.type = 'button'; x.textContent = label; x.onclick = () => fn(x); a.appendChild(x); return x; };
+    const sv = b(saved.some(s => s.text === text) ? '★ Saved' : '☆ Save', x => { saveItem(text); x.textContent = '★ Saved'; x.classList.add('on'); });
+    if (saved.some(s => s.text === text)) sv.classList.add('on');
+    b('Copy', () => copy(text));
+    if (navigator.share) b('Share', () => navigator.share({ text }).catch(() => {}));
+    d.appendChild(a);
+  }
+  $('log').appendChild(d); $('log').scrollTop = $('log').scrollHeight; return d;
 }
-function render() { history.forEach(m => add(m.role === 'user' ? 'u' : 'a', m.text)); }
+function render() { chat.forEach(m => add(m.role === 'user' ? 'u' : 'a', m.text)); }
+function copy(t) {
+  const done = () => toast('Copied');
+  if (navigator.clipboard && window.isSecureContext) return navigator.clipboard.writeText(t).then(done, () => old());
+  old(); function old() { const ta = document.createElement('textarea'); ta.value = t; ta.style.cssText = 'position:fixed;opacity:0'; document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); done(); } catch (e) {} ta.remove(); }
+}
+function saveItem(text) { if (!saved.some(s => s.text === text)) { saved.unshift({ text, at: new Date().toLocaleString() }); saved = saved.slice(0, 200); S.set('saved', saved); } }
 
-// SPEAKING. iPhone sends speech to the glasses automatically when they are connected over Bluetooth.
+// ── speaking: goes to the glasses by Bluetooth when they are connected ──
+function voices() { try { return speechSynthesis.getVoices().filter(v => /^en/i.test(v.lang)); } catch (e) { return []; } }
 function speak(t) {
   return new Promise(res => {
     if (!settings.speak || !('speechSynthesis' in window)) return res();
-    try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(t); u.rate = 1.02; u.onend = u.onerror = () => res(); speechSynthesis.speak(u); } catch (e) { res(); }
+    try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(t.replace(/\bIdea:/, 'Idea.'));
+      const v = voices().find(v => v.name === settings.voice); if (v) u.voice = v; u.rate = settings.rate;
+      const guard = setTimeout(res, 4000 + t.length * 90);   // iPhone sometimes never fires onend
+      u.onend = u.onerror = () => { clearTimeout(guard); res(); }; speechSynthesis.speak(u); } catch (e) { res(); }
   });
 }
 
-// REMEMBERING, on this phone only.
-function memoryCommand(t) {
-  let m = /^(?:hey\s+)?(?:aj[,\s]+)?remember(?:\s+that)?\s+(.{3,200})$/i.exec(t.trim());
-  if (m) { notes.push(m[1].replace(/[.!]+$/, '')); S.set('notes', notes.slice(-40)); return 'Got it. I\'ll remember that.'; }
-  m = /^(?:aj[,\s]+)?forget\s+(?:about\s+)?(.{2,100})$/i.exec(t.trim());
-  if (m) { const k = m[1].toLowerCase().replace(/[.!]+$/, ''); const before = notes.length; notes = notes.filter(n => !n.toLowerCase().includes(k)); S.set('notes', notes);
-    return before > notes.length ? 'Done, I forgot that.' : 'I had nothing saved about that.'; }
-  if (/^(?:aj[,\s]+)?what do you remember\??$/i.test(t.trim())) return notes.length ? 'I remember: ' + notes.join('; ') + '.' : 'Nothing yet. Say "remember" and then what to keep.';
+// ── commands handled on the phone ──
+function localCommand(t) {
+  const s = t.trim();
+  let m = /^(?:hey\s+)?(?:aj[,\s]+)?remember(?:\s+that)?\s+(.{3,200})$/i.exec(s);
+  if (m) { notes.push(m[1].replace(/[.!]+$/, '')); notes = notes.slice(-60); S.set('notes', notes); return "Got it. I'll remember that."; }
+  m = /^(?:aj[,\s]+)?forget\s+(?:about\s+)?(.{2,100})$/i.exec(s);
+  if (m) { const k = m[1].toLowerCase().replace(/[.!]+$/, ''); const n = notes.length; notes = notes.filter(x => !x.toLowerCase().includes(k)); S.set('notes', notes);
+    return n > notes.length ? 'Done, I forgot that.' : 'I had nothing saved about that.'; }
+  if (/^(?:aj[,\s]+)?what do you (?:remember|know about me)\??$/i.test(s)) return notes.length || profile ? (profile ? profile + ' ' : '') + (notes.length ? 'And I remember: ' + notes.join('; ') + '.' : '') : 'Nothing yet. I learn as we talk.';
+  if (/^(?:aj[,\s]+)?(?:save|pin|keep) (?:that|this|it)\.?$/i.test(s)) { const last = [...chat].reverse().find(x => x.role === 'assistant'); if (!last) return 'There is nothing to save yet.'; saveItem(last.text); return 'Saved. Tap the pin at the top to see it.'; }
+  if (/^(?:aj[,\s]+)?(?:no more ideas|stop (?:the )?ideas)\.?$/i.test(s)) { settings.ideas = false; S.set('settings', settings); return "Okay, no more ideas unless you ask."; }
+  if (/^(?:aj[,\s]+)?(?:give me ideas|ideas on)\.?$/i.test(s)) { settings.ideas = true; S.set('settings', settings); return "Ideas are back on."; }
   return null;
 }
 
+// ── asking: one automatic retry, clear codes, never a silent failure ──
+async function post(path, body, ms) {
+  const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), ms || 45000);
+  try { const r = await fetch(RELAY + path, { method: 'POST', headers: { 'content-type': 'application/json', 'x-access-code': S.get('code', '') }, body: JSON.stringify(body), signal: ctl.signal });
+    const j = await r.json().catch(() => ({})); return { ok: r.ok, status: r.status, j }; }
+  catch (e) { return { ok: false, status: 0, net: e.name === 'AbortError' ? 'EG-TIMEOUT' : 'EG-NETWORK' }; }
+  finally { clearTimeout(t); }
+}
 async function ask(text, img) {
   if (busy || !text.trim()) return;
-  const local = memoryCommand(text);
+  const local = localCommand(text);
   add('u', text, img);
-  if (local) { add('a', local); history.push({ role: 'user', text }, { role: 'assistant', text: local }); save(); await speak(local); return afterAnswer(); }
-  const code = S.get('code', '');
-  if (!code) { add('e', 'Enter the access code in Settings first (EG-CODE).'); return openSettings(); }
+  if (local) { add('a', local); chat.push({ role: 'user', text }, { role: 'assistant', text: local }); persist(); await speak(local); return after(); }
+  if (!S.get('code', '')) { add('e', 'Enter the access code in Settings first (EG-CODE).'); return openSettings(); }
+  if (navigator.onLine === false) { add('e', 'No internet right now. Try again when you have signal (EG-NETWORK).'); return after(); }
   busy = true; $('talk').classList.add('busy'); status('Thinking…');
-  history.push({ role: 'user', text });
-  const body = { messages: history.slice(-10), notes, when: new Date().toLocaleString() };
+  chat.push({ role: 'user', text });
+  const body = { messages: chat.slice(-10).map(m => ({ role: m.role, text: m.text })), notes, profile, when: new Date().toLocaleString() };
+  if (!settings.ideas) body.messages[body.messages.length - 1].text += '\n(No "Idea:" suggestions, please.)';
   if (img) body.image = img;
-  let reply = '', err = '';
-  try {
-    const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 45000);
-    const r = await fetch(RELAY + '/ask', { method: 'POST', headers: { 'content-type': 'application/json', 'x-access-code': code }, body: JSON.stringify(body), signal: ctl.signal });
-    clearTimeout(t);
-    const j = await r.json().catch(() => ({}));
-    if (r.ok && j.text) { reply = j.text; status('Ready · $' + j.left_today + ' left today'); }
-    else err = (j.error && j.error.message || 'Something went wrong.') + ' (' + (j.error && j.error.code || 'EG-HTTP-' + r.status) + ')';
-  } catch (e) { err = (e.name === 'AbortError' ? 'That took too long. Try again.' : 'No connection. Check the internet and try again.') + ' (' + (e.name === 'AbortError' ? 'EG-TIMEOUT' : 'EG-NETWORK') + ')'; }
+  if (settings.loc) { const l = await where(); if (l) body.loc = l; }
+  let r = await post('/ask', body);
+  if (!r.ok && (r.net || r.status >= 500) && !(r.j && r.j.error && /EG-(CAP|KEY|CODE)/.test(r.j.error.code))) { status('Trying again…'); await new Promise(z => setTimeout(z, 1500)); r = await post('/ask', body); }
   busy = false; $('talk').classList.remove('busy');
-  if (reply) { add('a', reply); history.push({ role: 'assistant', text: reply }); save(); await speak(reply); }
-  else { history.pop(); add('e', err); status('Ready'); await speak(err.replace(/\(EG-[A-Z0-9-]+\)/, '')); }
-  afterAnswer();
+  if (r.ok && r.j.text) {
+    add('a', r.j.text); chat.push({ role: 'assistant', text: r.j.text }); persist(); status('Ready · $' + r.j.left_today + ' left today');
+    sinceLearn++; S.set('sinceLearn', sinceLearn); if (sinceLearn >= 4) learn();
+    await speak(r.j.text);
+  } else {
+    chat.pop(); persist();
+    const err = r.net ? (r.net === 'EG-TIMEOUT' ? 'That took too long. Try again.' : 'No connection. Check the internet and try again.') + ' (' + r.net + ')'
+                      : ((r.j.error && r.j.error.message) || 'Something went wrong.') + ' (' + ((r.j.error && r.j.error.code) || 'EG-HTTP-' + r.status) + ')';
+    add('e', err); status('Ready'); await speak(err.replace(/\(EG-[A-Z0-9-]+\)/, ''));
+  }
+  after();
 }
-function save() { history = history.slice(-30); S.set('history', history); }
-function afterAnswer() { if (settings.hands && !listening) setTimeout(listen, 350); }
+// LEARNING HIM: every few answers, the recent talk goes to /learn and comes back as an updated profile and notes.
+async function learn() {
+  sinceLearn = 0; S.set('sinceLearn', 0);
+  const r = await post('/learn', { turns: chat.slice(-16), profile, notes }, 30000);
+  if (r.ok && typeof r.j.profile === 'string') {
+    profile = r.j.profile; S.set('profile', profile);
+    (r.j.notes || []).forEach(n => { if (!notes.some(x => x.toLowerCase() === n.toLowerCase())) notes.push(n); });
+    notes = notes.slice(-60); S.set('notes', notes);
+  } else { sinceLearn = 3; S.set('sinceLearn', 3); }   // try again after the next answer
+}
+function where() {
+  if (loc && Date.now() - loc.at < 600000) return Promise.resolve(loc);
+  return new Promise(res => { if (!navigator.geolocation) return res(null);
+    navigator.geolocation.getCurrentPosition(p => { loc = { lat: +p.coords.latitude.toFixed(2), lon: +p.coords.longitude.toFixed(2), at: Date.now() }; res(loc); }, () => res(null), { timeout: 4000, maximumAge: 600000 }); });
+}
+function after() { if (settings.hands && !listening) setTimeout(listen, 400); }
 
-// LISTENING. Safari on iPhone has speech recognition built in; the glasses' microphones are used when connected.
+// ── listening: the glasses' microphones when connected ──
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 function listen() {
-  if (!SR) { add('e', 'Voice is not available in this browser. Open this page in Safari, or type instead (EG-NOVOICE).'); return; }
+  if (!SR) { add('e', 'Voice is not available here. Open AJ from your Home Screen or in Safari, or type instead (EG-NOVOICE).'); return; }
   if (listening) { try { rec.stop(); } catch (e) {} return; }
   if ('speechSynthesis' in window) speechSynthesis.cancel();
   rec = new SR(); rec.lang = 'en-US'; rec.interimResults = true; rec.continuous = false;
   let finalText = '';
   rec.onresult = e => { let t = ''; for (const r of e.results) t += r[0].transcript; finalText = t; status('“' + t + '”'); };
-  rec.onerror = e => { if (e.error === 'not-allowed') add('e', 'Microphone is blocked. Allow it in Settings › Safari › Microphone (EG-MIC).'); };
+  rec.onerror = e => { if (e.error === 'not-allowed' || e.error === 'service-not-allowed') { settings.hands = false; S.set('settings', settings); hands(); add('e', 'The microphone is blocked. Allow it in Settings › Safari › Microphone (EG-MIC).'); } };
   rec.onend = () => { listening = false; $('talk').classList.remove('on'); $('talk').textContent = 'Talk';
-    const t = finalText.trim(); const img = pendingImg; pendingImg = null; if (t) ask(t, img); else status('Ready'); };
+    const t = finalText.trim();
+    if (t) { silentTries = 0; ask(t); }
+    else if (settings.hands && silentTries < 2) { silentTries++; setTimeout(listen, 300); }
+    else { silentTries = 0; status(settings.hands ? 'Paused · tap Talk to go on' : 'Ready'); } };
   try { rec.start(); listening = true; $('talk').classList.add('on'); $('talk').textContent = 'Listening'; status('Listening…'); } catch (e) { listening = false; }
 }
 
-// PHOTOS: from the glasses (they save to the phone's Photos through the Meta AI app) or the phone camera.
+// ── photos ──
 function shrink(file) {
   return new Promise((res, rej) => { const i = new Image(); i.onload = () => { const s = Math.min(1, 1280 / Math.max(i.width, i.height));
     const c = document.createElement('canvas'); c.width = Math.round(i.width * s); c.height = Math.round(i.height * s);
@@ -163,34 +247,75 @@ function shrink(file) {
 }
 $('pic').addEventListener('change', async e => {
   const f = e.target.files && e.target.files[0]; e.target.value = ''; if (!f) return;
-  try { const img = await shrink(f); const t = $('text').value.trim(); $('text').value = '';
-    if (t) ask(t, img); else { pendingImg = img; ask('What am I looking at?', img); pendingImg = null; } }
+  try { const img = await shrink(f); const t = $('text').value.trim(); $('text').value = ''; ask(t || 'What am I looking at?', img); }
   catch (err) { add('e', 'That photo could not be read. Try another (EG-IMAGE).'); }
 });
+
+// ── hands-free keeps the screen on, so listening does not stop when the phone dims ──
+async function keepAwake(on) {
+  try { if (on && 'wakeLock' in navigator && !wake) { wake = await navigator.wakeLock.request('screen'); wake.addEventListener('release', () => { wake = null; }); }
+        if (!on && wake) { await wake.release(); wake = null; } } catch (e) {}
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { if (settings.hands) keepAwake(true); check(); } });
+function hands() { $('handsBtn').style.borderColor = settings.hands ? 'var(--acc)' : ''; $('handsBtn').title = settings.hands ? 'Hands-free on' : 'Hands-free off'; keepAwake(settings.hands); }
 
 $('talk').addEventListener('click', listen);
 $('form').addEventListener('submit', e => { e.preventDefault(); const t = $('text').value; $('text').value = ''; ask(t); });
 $('handsBtn').addEventListener('click', () => { settings.hands = !settings.hands; S.set('settings', settings); hands(); if (settings.hands && !listening) listen(); });
-function hands() { $('handsBtn').style.borderColor = settings.hands ? 'var(--acc)' : ''; $('handsBtn').title = settings.hands ? 'Hands-free on' : 'Hands-free off'; }
-function openSettings() { $('code').value = S.get('code', ''); $('speakOn').checked = settings.speak; $('handsOn').checked = settings.hands; $('setDlg').showModal(); }
+
+// ── settings ──
+function fillVoices() { const sel = $('voiceSel'), vs = voices(); sel.innerHTML = '<option value="">Phone default</option>' + vs.map(v => `<option>${v.name.replace(/</g, '')}</option>`).join(''); sel.value = settings.voice; }
+if ('speechSynthesis' in window) speechSynthesis.onvoiceschanged = fillVoices;
+function openSettings() { $('code').value = S.get('code', ''); $('speakOn').checked = settings.speak; $('handsOn').checked = settings.hands; $('ideasOn').checked = settings.ideas;
+  $('locOn').checked = settings.loc; $('bigOn').checked = settings.big; $('rate').value = settings.rate; fillVoices(); $('setDlg').showModal(); }
+function readSettings() { settings.speak = $('speakOn').checked; settings.hands = $('handsOn').checked; settings.ideas = $('ideasOn').checked; settings.loc = $('locOn').checked;
+  settings.big = $('bigOn').checked; settings.voice = $('voiceSel').value; settings.rate = Number($('rate').value) || 1.02; }
 $('setBtn').addEventListener('click', openSettings);
-$('saveBtn').addEventListener('click', () => { S.set('code', $('code').value.trim()); settings.speak = $('speakOn').checked; settings.hands = $('handsOn').checked; S.set('settings', settings); hands(); $('setDlg').close(); check(); });
-$('clearBtn').addEventListener('click', () => { history = []; save(); $('log').innerHTML = ''; $('setDlg').close(); });
-function drawMem() { const ul = $('mem'); ul.innerHTML = ''; if (!notes.length) ul.innerHTML = '<li class="small">Nothing yet.</li>';
+$('testVoice').addEventListener('click', () => { readSettings(); speak("Hi Eric, this is how I sound."); });
+$('saveBtn').addEventListener('click', () => { S.set('code', $('code').value.trim()); readSettings(); S.set('settings', settings); document.body.classList.toggle('big', settings.big); hands();
+  if (settings.loc) where(); $('setDlg').close(); check(); });
+$('clearBtn').addEventListener('click', () => { chat = []; persist(); $('log').innerHTML = ''; $('setDlg').close(); });
+// BACKUP: everything AJ knows about him, as one file he can keep in Files or iCloud Drive, and restore on a new phone.
+$('backupBtn').addEventListener('click', async () => {
+  const data = JSON.stringify({ app: 'eric-aj', v: 1, at: new Date().toISOString(), notes, profile, saved, settings }, null, 1);
+  const file = new File([data], 'Eric AJ backup.json', { type: 'application/json' });
+  try { if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: 'Eric AJ backup' }); return; } } catch (e) { if (e.name === 'AbortError') return; }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = file.name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+});
+$('restoreIn').addEventListener('change', async e => {
+  const f = e.target.files && e.target.files[0]; e.target.value = ''; if (!f) return;
+  try { const d = JSON.parse(await f.text()); if (d.app !== 'eric-aj') throw 0;
+    notes = Array.isArray(d.notes) ? d.notes.slice(-60) : notes; profile = typeof d.profile === 'string' ? d.profile : profile; saved = Array.isArray(d.saved) ? d.saved : saved;
+    S.set('notes', notes); S.set('profile', profile); S.set('saved', saved); toast('Restored: AJ remembers you again'); }
+  catch (x) { add('e', 'That file is not an Eric AJ backup (EG-RESTORE).'); }
+});
+
+// ── what AJ knows ──
+function drawMem() { $('profile').value = profile; const ul = $('mem'); ul.innerHTML = ''; if (!notes.length) ul.innerHTML = '<li class="small">Nothing yet.</li>';
   notes.forEach((n, i) => { const li = document.createElement('li'); li.textContent = n; const b = document.createElement('button'); b.textContent = 'Remove';
     b.onclick = () => { notes.splice(i, 1); S.set('notes', notes); drawMem(); }; li.appendChild(b); ul.appendChild(li); }); }
 $('memBtn').addEventListener('click', () => { drawMem(); $('memDlg').showModal(); });
-$('memSave').addEventListener('click', () => { const v = $('memAdd').value.trim(); if (v) { notes.push(v.slice(0, 200)); S.set('notes', notes.slice(-40)); $('memAdd').value = ''; drawMem(); } });
-$('memClose').addEventListener('click', () => $('memDlg').close());
+$('memSave').addEventListener('click', () => { const v = $('memAdd').value.trim(); if (v) { notes.push(v.slice(0, 200)); notes = notes.slice(-60); S.set('notes', notes); $('memAdd').value = ''; drawMem(); } });
+$('memClose').addEventListener('click', () => { profile = $('profile').value.slice(0, 1200); S.set('profile', profile); $('memDlg').close(); });
+
+// ── saved ──
+function drawSaved() { const ul = $('saved'); ul.innerHTML = ''; if (!saved.length) ul.innerHTML = '<li class="small">Nothing saved yet. Tap ☆ Save under an answer, or say "save that".</li>';
+  saved.forEach((s, i) => { const li = document.createElement('li'); const t = document.createElement('div'); t.textContent = s.text; const w = document.createElement('div'); w.className = 'small'; w.textContent = s.at;
+    const a = document.createElement('div'); a.className = 'acts';
+    const b = (l, fn) => { const x = document.createElement('button'); x.type = 'button'; x.textContent = l; x.onclick = fn; a.appendChild(x); };
+    b('Copy', () => copy(s.text)); if (navigator.share) b('Share', () => navigator.share({ text: s.text }).catch(() => {})); b('Delete', () => { saved.splice(i, 1); S.set('saved', saved); drawSaved(); });
+    li.append(t, w, a); ul.appendChild(li); }); }
+$('savedBtn').addEventListener('click', () => { drawSaved(); $('savedDlg').showModal(); });
+$('savedClose').addEventListener('click', () => $('savedDlg').close());
 
 async function check() {
+  if (navigator.onLine === false) return status('Offline · AJ will answer when you have signal');
   try { const r = await fetch(RELAY + '/'); const j = await r.json();
     status(j.open ? 'Ready · $' + j.left_today + ' left today' : 'Resting until midnight (daily limit reached)'); }
   catch (e) { status('Offline: no connection to AJ (EG-NETWORK)'); }
 }
-// THE LINK CARRIES THE CODE (26 Dec): Eric taps one link and never types a code. It is read from the part
-// after # (which browsers never send to any server), saved on this phone, and wiped from the address bar.
-(() => { const m = /[#&]code=([A-Za-z0-9-]{16,64})/.exec(location.hash); if (m) { S.set('code', m[1]); window.history.replaceState(null, '', location.pathname); } })();
+window.addEventListener('online', check); window.addEventListener('offline', check);
+document.body.classList.toggle('big', settings.big);
 render(); hands(); check();
 if (!S.get('code', '')) setTimeout(openSettings, 400);
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
