@@ -98,14 +98,14 @@ dialog select{background:#070a12;color:var(--txt);border:1px solid var(--line);b
  <div class="row" style="justify-content:flex-end;margin-top:12px"><button class="ghost" id="savedClose" type="button">Done</button></div>
 </dialog>
 <script>
-const VERSION = '1.2.0 (26 Dec 2026)';
+const VERSION = '1.3.0 (26 Dec 2026)';
 const RELAY = 'https://eric-aj-relay.moneydesk.workers.dev';
 const $ = id => document.getElementById(id);
 const S = { get: (k, d) => { try { const v = localStorage.getItem('eaj.' + k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } },
             set: (k, v) => { try { localStorage.setItem('eaj.' + k, JSON.stringify(v)); } catch (e) {} } };
 let chat = S.get('history', []), notes = S.get('notes', []), profile = S.get('profile', ''), saved = S.get('saved', []);
 let busy = false, rec = null, listening = false, silentTries = 0, sinceLearn = S.get('sinceLearn', 0), loc = null, wake = null;
-const settings = Object.assign({ speak: true, hands: false, ideas: true, loc: false, big: false, voice: '', rate: 1.02 }, S.get('settings', {}));
+const settings = Object.assign({ speak: true, hands: false, ideas: true, loc: false, big: false, voice: '', rate: 1.0 }, S.get('settings', {}));
 $('ver').textContent = 'Version ' + VERSION;
 
 // THE LINK CARRIES THE CODE: read from after # (never sent to a server), saved, wiped from the address bar.
@@ -142,11 +142,22 @@ function saveItem(text) { if (!saved.some(s => s.text === text)) { saved.unshift
 
 // ── speaking: goes to the glasses by Bluetooth when they are connected ──
 function voices() { try { return speechSynthesis.getVoices().filter(v => /^en/i.test(v.lang)); } catch (e) { return []; } }
+// THE WARMEST VOICE ON HIS PHONE (26 Dec, Joshua: "as smooth and warm as possible, not slow but not too fast").
+// iPhone gives web pages its downloaded Premium and Enhanced voices; they are far smoother than the default.
+// Chosen automatically unless Eric picks one himself in Settings.
+const WARM = ['Ava', 'Zoe', 'Allison', 'Samantha', 'Evan', 'Nicky', 'Susan', 'Tom', 'Serena', 'Karen'];
+function bestVoice() {
+  const vs = voices(); if (!vs.length) return null;
+  const warm = v => { const k = WARM.findIndex(w => v.name.startsWith(w)); return k < 0 ? 0 : 50 - 4 * k; };
+  const odd = /compact|novelty|bad news|bells|boing|bubbles|cellos|jester|organ|trinoids|whisper|zarvox|albert|fred|junior|ralph|grandma|grandpa|rocko|shelley|flo|eddy|reed|sandy/i;
+  const score = v => (/premium/i.test(v.name) ? 300 : /enhanced/i.test(v.name) ? 200 : 0) + (/en-US/i.test(v.lang) ? 20 : 0) + warm(v) - (odd.test(v.name) ? 500 : 0);
+  return vs.slice().sort((a, b) => score(b) - score(a))[0];
+}
 function speak(t) {
   return new Promise(res => {
     if (!settings.speak || !('speechSynthesis' in window)) return res();
     try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(t.replace(/\bIdea:/, 'Idea.'));
-      const v = voices().find(v => v.name === settings.voice); if (v) u.voice = v; u.rate = settings.rate;
+      const v = voices().find(v => v.name === settings.voice) || bestVoice(); if (v) { u.voice = v; u.lang = v.lang; } u.rate = settings.rate; u.pitch = 1;
       const guard = setTimeout(res, 4000 + t.length * 90);   // iPhone sometimes never fires onend
       u.onend = u.onerror = () => { clearTimeout(guard); res(); }; speechSynthesis.speak(u); } catch (e) { res(); }
   });
@@ -264,12 +275,12 @@ $('form').addEventListener('submit', e => { e.preventDefault(); const t = $('tex
 $('handsBtn').addEventListener('click', () => { settings.hands = !settings.hands; S.set('settings', settings); hands(); if (settings.hands && !listening) listen(); });
 
 // ── settings ──
-function fillVoices() { const sel = $('voiceSel'), vs = voices(); sel.innerHTML = '<option value="">Phone default</option>' + vs.map(v => `<option>${v.name.replace(/</g, '')}</option>`).join(''); sel.value = settings.voice; }
+function fillVoices() { const sel = $('voiceSel'), vs = voices(); sel.innerHTML = '<option value="">Automatic (warmest on this phone)</option>' + vs.map(v => `<option>${v.name.replace(/</g, '')}</option>`).join(''); sel.value = settings.voice; }
 if ('speechSynthesis' in window) speechSynthesis.onvoiceschanged = fillVoices;
 function openSettings() { $('code').value = S.get('code', ''); $('speakOn').checked = settings.speak; $('handsOn').checked = settings.hands; $('ideasOn').checked = settings.ideas;
   $('locOn').checked = settings.loc; $('bigOn').checked = settings.big; $('rate').value = settings.rate; fillVoices(); $('setDlg').showModal(); }
 function readSettings() { settings.speak = $('speakOn').checked; settings.hands = $('handsOn').checked; settings.ideas = $('ideasOn').checked; settings.loc = $('locOn').checked;
-  settings.big = $('bigOn').checked; settings.voice = $('voiceSel').value; settings.rate = Number($('rate').value) || 1.02; }
+  settings.big = $('bigOn').checked; settings.voice = $('voiceSel').value; settings.rate = Number($('rate').value) || 1.0; }
 $('setBtn').addEventListener('click', openSettings);
 $('testVoice').addEventListener('click', () => { readSettings(); speak("Hi Eric, this is how I sound."); });
 $('saveBtn').addEventListener('click', () => { S.set('code', $('code').value.trim()); readSettings(); S.set('settings', settings); document.body.classList.toggle('big', settings.big); hands();
