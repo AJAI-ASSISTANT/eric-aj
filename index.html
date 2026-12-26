@@ -74,7 +74,7 @@ dialog input[type=text],dialog input[type=password]{width:100%;background:#070a1
 </dialog>
 
 <script>
-const VERSION = '1.0.0 (26 Dec 2026)';
+const VERSION = '1.1.0 (26 Dec 2026)';
 const RELAY = 'https://eric-aj-relay.moneydesk.workers.dev';
 const $ = id => document.getElementById(id);
 const S = { get: (k, d) => { try { const v = localStorage.getItem('eaj.' + k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } },
@@ -188,6 +188,9 @@ async function check() {
     status(j.open ? 'Ready · $' + j.left_today + ' left today' : 'Resting until midnight (daily limit reached)'); }
   catch (e) { status('Offline: no connection to AJ (EG-NETWORK)'); }
 }
+// THE LINK CARRIES THE CODE (26 Dec): Eric taps one link and never types a code. It is read from the part
+// after # (which browsers never send to any server), saved on this phone, and wiped from the address bar.
+(() => { const m = /[#&]code=([A-Za-z0-9-]{16,64})/.exec(location.hash); if (m) { S.set('code', m[1]); window.history.replaceState(null, '', location.pathname); } })();
 render(); hands(); check();
 if (!S.get('code', '')) setTimeout(openSettings, 400);
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
