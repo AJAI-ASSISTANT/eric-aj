@@ -99,13 +99,13 @@ dialog select{background:#070a12;color:var(--txt);border:1px solid var(--line);b
  <div class="row" style="justify-content:flex-end;margin-top:12px"><button class="ghost" id="savedClose" type="button">Done</button></div>
 </dialog>
 <script>
-const VERSION = '1.4.0 (26 Dec 2026)';
+const VERSION = '1.4.2 (26 Dec 2026)';
 const RELAY = 'https://eric-aj-relay.moneydesk.workers.dev';
 const $ = id => document.getElementById(id);
 const S = { get: (k, d) => { try { const v = localStorage.getItem('eaj.' + k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } },
             set: (k, v) => { try { localStorage.setItem('eaj.' + k, JSON.stringify(v)); } catch (e) {} } };
 let chat = S.get('history', []), notes = S.get('notes', []), profile = S.get('profile', ''), saved = S.get('saved', []);
-let busy = false, rec = null, listening = false, silentTries = 0, sinceLearn = S.get('sinceLearn', 0), loc = null, wake = null;
+let busy = false, rec = null, listening = false, silentTries = 0, lastHeard = Date.now(), sinceLearn = S.get('sinceLearn', 0), loc = null, wake = null;
 const settings = Object.assign({ speak: true, hands: false, ideas: true, loc: false, big: false, voice: '', rate: 1.0 }, S.get('settings', {}));
 $('ver').textContent = 'Version ' + VERSION;
 
@@ -308,8 +308,9 @@ function listen() {
   rec.onerror = e => { if (e.error === 'not-allowed' || e.error === 'service-not-allowed') { settings.hands = false; S.set('settings', settings); hands(); add('e', 'The microphone is blocked. Allow it in Settings › Safari › Microphone (EG-MIC).'); } };
   rec.onend = () => { listening = false; $('talk').classList.remove('on'); $('talk').textContent = 'Talk';
     const t = finalText.trim();
-    if (t) { silentTries = 0; ask(t); }
-    else if (settings.hands && silentTries < 2) { silentTries++; setTimeout(listen, 300); }
+    if (t) { silentTries = 0; lastHeard = Date.now(); ask(t); }
+    // HANDS-FREE STAYS ON: it keeps listening through quiet for 3 minutes after he last spoke, then rests to save battery.
+    else if (settings.hands && Date.now() - lastHeard < 180000) { silentTries++; setTimeout(listen, 250); }
     else { silentTries = 0; status(settings.hands ? 'Paused · tap Talk to go on' : 'Ready'); } };
   try { rec.start(); listening = true; $('talk').classList.add('on'); $('talk').textContent = 'Listening'; status('Listening…'); } catch (e) { listening = false; }
 }
@@ -336,7 +337,7 @@ document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'hidden') { hiddenDuring = true; return; }
   check(); $('log').scrollTop = $('log').scrollHeight;
   if (resume()) return;
-  if (settings.hands) { keepAwake(true); if (!listening && !busy) setTimeout(listen, 500); }
+  if (settings.hands) { lastHeard = Date.now(); keepAwake(true); if (!listening && !busy) setTimeout(listen, 500); }
 });
 function hands() { $('handsBtn').style.borderColor = settings.hands ? 'var(--acc)' : ''; $('handsBtn').title = settings.hands ? 'Hands-free on' : 'Hands-free off'; keepAwake(settings.hands); }
 
@@ -345,7 +346,7 @@ $('form').addEventListener('submit', e => { e.preventDefault(); const t = $('tex
 // HIS UNSENT WORDS STAY: what he was typing is there when he comes back.
 $('text').addEventListener('input', () => S.set('draft', $('text').value));
 $('text').value = S.get('draft', '');
-$('handsBtn').addEventListener('click', () => { settings.hands = !settings.hands; S.set('settings', settings); hands(); if (settings.hands && !listening) listen(); });
+$('handsBtn').addEventListener('click', () => { lastHeard = Date.now(); settings.hands = !settings.hands; S.set('settings', settings); hands(); if (settings.hands && !listening) listen(); });
 
 // ── settings ──
 function fillVoices() { const sel = $('voiceSel'), vs = voices(); sel.innerHTML = '<option value="">Automatic (warmest on this phone)</option>' + vs.map(v => `<option>${v.name.replace(/</g, '')}</option>`).join(''); sel.value = settings.voice; }
