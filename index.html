@@ -83,6 +83,25 @@ dialog select{background:#070a12;color:var(--txt);border:1px solid var(--line);b
  <p class="small" id="ver"></p>
  <div class="row" style="justify-content:flex-end;margin-top:10px"><button class="ghost" id="clearBtn" type="button">Clear chat</button><button class="btn" id="saveBtn" type="button">Save</button></div>
 </dialog>
+<dialog id="welDlg">
+ <div id="welSafari">
+  <h3 style="margin:0;font-size:24px">Hi Eric! One more step 👋</h3>
+  <p style="font-size:17px">Put AJ on your Home Screen, so it opens like an app.</p>
+  <ol style="font-size:17px;line-height:1.6;padding-left:22px">
+   <li>Tap <b>Share</b> <span style="font-size:20px">⬆︎</span> at the bottom of Safari.<br><span class="small">Don't see it? Tap <b>•••</b> first, then <b>Share</b>.</span></li>
+   <li>Scroll down. Tap <b>Add to Home Screen</b>.</li>
+   <li>Tap <b>Add</b>. Then open the new <b>AJ</b> icon.</li>
+  </ol>
+  <div class="row" style="justify-content:space-between;margin-top:10px"><button class="ghost" id="welSkip" type="button">Use AJ here instead</button><button class="btn" id="welOk" type="button">Got it</button></div>
+ </div>
+ <div id="welApp" hidden>
+  <h3 style="margin:0;font-size:24px">You're all set, Eric ✅</h3>
+  <p style="font-size:17px">Let's check your glasses. Make sure they are on and connected, then tap below.</p>
+  <button class="btn" id="welTest" type="button" style="width:100%;font-size:18px;padding:14px">🔊 Test my glasses</button>
+  <p class="small" id="welHint" style="min-height:2.6em"></p>
+  <div class="row" style="justify-content:flex-end"><button class="btn" id="welDone" type="button">Start talking</button></div>
+ </div>
+</dialog>
 <dialog id="memDlg">
  <h3 style="margin:0">What AJ knows about you</h3>
  <p class="small">AJ learns this as you talk. You can change or remove anything.</p>
@@ -99,7 +118,7 @@ dialog select{background:#070a12;color:var(--txt);border:1px solid var(--line);b
  <div class="row" style="justify-content:flex-end;margin-top:12px"><button class="ghost" id="savedClose" type="button">Done</button></div>
 </dialog>
 <script>
-const VERSION = '1.4.3 (26 Dec 2026)';
+const VERSION = '1.5.0 (26 Dec 2026)';
 const RELAY = 'https://eric-aj-relay.moneydesk.workers.dev';
 const $ = id => document.getElementById(id);
 const S = { get: (k, d) => { try { const v = localStorage.getItem('eaj.' + k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } },
@@ -417,6 +436,21 @@ async function check() {
 window.addEventListener('online', check); window.addEventListener('offline', check);
 document.body.classList.toggle('big', settings.big);
 render(); hands(); check(); setTimeout(resume, 600); $('log').scrollTop = $('log').scrollHeight;
+// FIRST-RUN GUIDE (26 Dec, Joshua: "make sure he wont get stuck anywhere ... directed automatically").
+// In Safari it shows how to add AJ to the Home Screen (with "Use AJ here instead" so nothing blocks him);
+// in the Home Screen app it greets him once and lets him hear AJ in his glasses before he starts.
+(() => {
+  const standalone = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
+  const seen = S.get(standalone ? 'welApp' : 'welSafari', false);
+  if (seen || !S.get('code', '')) return;
+  $('welSafari').hidden = standalone; $('welApp').hidden = !standalone;
+  const close = () => { S.set(standalone ? 'welApp' : 'welSafari', true); $('welDlg').close(); };
+  $('welOk').onclick = () => { $('welDlg').close(); };   // shows again next time in Safari until he uses the icon or skips
+  $('welSkip').onclick = close;
+  $('welDone').onclick = close;
+  $('welTest').onclick = () => { $('welHint').textContent = 'Did you hear "Hi Eric" in your glasses? If not, open iPhone Settings › Bluetooth and tap your glasses.'; sayPiece('Hi Eric. I am AJ. If you can hear me in your glasses, you are ready.'); };
+  setTimeout(() => { try { $('welDlg').showModal(); } catch (e) {} }, 700);
+})();
 if (!S.get('code', '')) setTimeout(openSettings, 400);
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 </script>
