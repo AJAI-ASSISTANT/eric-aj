@@ -54,11 +54,16 @@ dialog select{background:#070a12;color:var(--txt);border:1px solid var(--line);b
 #saved li{margin:8px 0;border-bottom:1px solid var(--line);padding-bottom:8px;white-space:pre-wrap;user-select:text;-webkit-user-select:text}
 .tabs{display:flex;gap:6px;margin:10px 0}
 .tabs button{flex:1}
+.card{align-self:stretch;max-width:100%;border-color:#ff8a5c;background:#1a1210}
+.card h4{margin:0 0 8px;font-size:18px}.card ol{margin:8px 0;padding-left:24px}.card li{margin:7px 0;color:var(--dim)}.card li.now{color:var(--txt);font-weight:700;font-size:18px}.card li.did{text-decoration:line-through}
+.sos{display:block;text-align:center;text-decoration:none;background:#e5383b;color:#fff;font-weight:800;font-size:19px;border-radius:12px;padding:14px;margin:8px 0}
+.card .row{gap:8px;flex-wrap:wrap;margin-top:8px}.card a.ghost{text-decoration:none;display:inline-flex;align-items:center}
+#mindDlg li{margin:6px 0}
 </style>
 </head><body>
 <header><h1><b>Eric's AJ</b></h1><div class="row"><button class="icon" id="savedBtn" aria-label="Saved items">📌</button><button class="icon" id="memBtn" aria-label="What AJ knows about you">🧠</button><button class="icon" id="setBtn" aria-label="Settings">⚙︎</button></div></header>
 <div id="status">Starting…</div>
-<div id="log"><div class="hint" id="hint">Tap the circle and talk. With your glasses connected, AJ answers in your ear.<br><br>AJ learns you as you go. Say "remember …" to keep something, or "save that" to pin an answer. 📷 asks about a photo.</div></div>
+<div id="log"><div class="hint" id="hint">Tap the circle and talk. With your glasses connected, AJ answers in your ear.<br><br>AJ learns you as you go. Say "remember …" to keep something, or "save that" to pin an answer. 📷 asks about a photo.<br><br><button class="ghost" type="button" data-mind>🧠 How AJ's mind works</button></div></div>
 <footer>
  <div class="row" style="justify-content:space-between">
   <label class="icon side" style="display:flex;align-items:center;justify-content:center" aria-label="Ask about a photo">📷<input id="pic" type="file" accept="image/*" style="display:none"></label>
@@ -102,8 +107,36 @@ dialog select{background:#070a12;color:var(--txt);border:1px solid var(--line);b
   <div class="row" style="justify-content:flex-end"><button class="btn" id="welDone" type="button">Start talking</button></div>
  </div>
 </dialog>
+<dialog id="mindDlg">
+ <h3 style="margin:0;font-size:22px">How AJ's mind works</h3>
+ <p>Every question gets the same full brain. Three parts work together:</p>
+ <p><b>1. The greatest minds.</b> AJ thinks with the methods of people like Einstein, da Vinci, Lincoln, Tesla and Sun Tzu, 40 ways of thinking in all. It doesn't pretend to be them. It uses how they solved problems, with today's facts.</p>
+ <p><b>2. The council.</b> About 180 experts: doctors, lawyers, mechanics, chefs, coaches, pilots, money people, builders and more. The right ones join in for each question.</p>
+ <p><b>3. The survival kit.</b> First aid, disasters, getting lost, finding water, signaling for help. The step-by-step guides open even with no signal.</p>
+ <p style="margin-bottom:4px"><b>Ask it anything. For example:</b></p>
+ <ul style="padding-left:20px;margin-top:4px">
+  <li><b>Health:</b> "Why does my knee hurt on stairs?"</li>
+  <li><b>Money:</b> "Should I lease or buy a car?"</li>
+  <li><b>Legal:</b> "Can my landlord keep my deposit?"</li>
+  <li><b>Fixing things:</b> "My toilet keeps running."</li>
+  <li><b>Work:</b> "Help me ask for a raise."</li>
+  <li><b>Food:</b> "What can I make with eggs and rice?"</li>
+  <li><b>Big decisions:</b> "Help me think this through."</li>
+ </ul>
+ <p><b>In an emergency, just say what's happening.</b> "He's choking." "I smell gas." AJ walks you through it one step at a time, with a button to call 911. You make the call: AJ can't call for you.</p>
+ <p class="small">AJ can be wrong, and it tells you when something may be out of date. For health, legal and money choices, check with a professional.</p>
+ <div class="row" style="justify-content:space-between;margin-top:12px"><button class="ghost" id="guidesBtn" type="button">🆘 Emergency guides</button><button class="btn" id="mindClose" type="button">Got it</button></div>
+</dialog>
+<dialog id="guideDlg">
+ <h3 style="margin:0">Emergency guides</h3>
+ <p class="small">These work with no signal.</p>
+ <a class="sos" href="tel:911">CALL 911</a>
+ <div id="guides" class="row" style="gap:8px;flex-wrap:wrap;max-height:50vh;overflow:auto"></div>
+ <div class="row" style="justify-content:flex-end;margin-top:12px"><button class="ghost" id="guideClose" type="button">Done</button></div>
+</dialog>
 <dialog id="memDlg">
  <h3 style="margin:0">What AJ knows about you</h3>
+ <button class="ghost" type="button" data-mind style="margin-top:10px">🧠 How AJ's mind works</button>
  <p class="small">AJ learns this as you talk. You can change or remove anything.</p>
  <label for="profile">How you think and what you're working on</label>
  <textarea id="profile" rows="5" style="width:100%;background:#070a12;border:1px solid var(--line);color:var(--txt);border-radius:10px;padding:10px;font-size:15px"></textarea>
@@ -117,14 +150,15 @@ dialog select{background:#070a12;color:var(--txt);border:1px solid var(--line);b
  <ul id="saved" style="padding-left:0;list-style:none;max-height:60vh;overflow:auto"></ul>
  <div class="row" style="justify-content:flex-end;margin-top:12px"><button class="ghost" id="savedClose" type="button">Done</button></div>
 </dialog>
+<script src="cards.js"></script>
 <script>
-const VERSION = '1.5.0 (26 Dec 2026)';
+const VERSION = '1.6.0 (26 Dec 2026)';
 const RELAY = 'https://eric-aj-relay.moneydesk.workers.dev';
 const $ = id => document.getElementById(id);
 const S = { get: (k, d) => { try { const v = localStorage.getItem('eaj.' + k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } },
             set: (k, v) => { try { localStorage.setItem('eaj.' + k, JSON.stringify(v)); } catch (e) {} } };
 let chat = S.get('history', []), notes = S.get('notes', []), profile = S.get('profile', ''), saved = S.get('saved', []);
-let busy = false, rec = null, listening = false, silentTries = 0, lastHeard = Date.now(), sinceLearn = S.get('sinceLearn', 0), loc = null, wake = null;
+let spokenAsk = false, busy = false, rec = null, listening = false, silentTries = 0, lastHeard = Date.now(), sinceLearn = S.get('sinceLearn', 0), loc = null, wake = null;
 const settings = Object.assign({ speak: true, hands: false, ideas: true, loc: false, big: false, voice: '', rate: 1.0 }, S.get('settings', {}));
 $('ver').textContent = 'Version ' + VERSION;
 
@@ -166,6 +200,10 @@ function add(cls, text, img) {
     d.appendChild(a);
   }
   $('log').appendChild(d); $('log').scrollTop = $('log').scrollHeight; return d;
+}
+function newsOnce() {   // people who already have the app hear about it once
+  if (S.get('mind16', false) || !S.get('code', '') || !chat.length) return; S.set('mind16', true);
+  const d = add('a', "New: AJ now thinks with the greatest minds, a council of about 180 experts and a survival kit. In an emergency, say what's happening and it walks you through it."); const b = document.createElement('button'); b.type = 'button'; b.className = 'ghost'; b.dataset.mind = '1'; b.textContent = '🧠 How AJ\'s mind works'; b.style.marginTop = '8px'; d.appendChild(b);
 }
 function render() { chat.forEach(m => add(m.role === 'user' ? 'u' : 'a', m.text)); }
 function copy(t) {
@@ -226,6 +264,67 @@ function localCommand(t) {
   return null;
 }
 
+// ── HELP THAT ACTS (26 Dec, Joshua: "prepared to help execute not only answer"). An emergency said out loud opens
+// its step-by-step card AT ONCE, from this phone, with or without signal: one step at a time, spoken, moved on by
+// voice ("next", "repeat", "back", "stop") or a tap. The phone itself places the call when he taps it.
+const CARDS = (window.AJ_CARDS || { cards: [], recheck_days: 90 });
+let live = null, beat = null;
+function urgentCard(t) { return CARDS.cards.find(c => { try { return new RegExp(c.urgent, 'i').test(t); } catch (e) { return false; } }) || null; }
+function ageNote(c) {
+  if (c.stale) return 'The official source for this changed and it is being rechecked. Follow 911.';
+  if (!c.checked) return 'General guidance. Follow 911 and local officials.';
+  const old = (Date.now() - Date.parse(c.checked)) / 864e5 > CARDS.recheck_days * 2;
+  return (old ? 'May be out of date: last checked ' : 'Checked against the official source ') + new Date(c.checked + 'T12:00').toLocaleDateString() + '.';
+}
+function stopBeat() { if (beat) { clearInterval(beat.t); try { beat.ac.close(); } catch (e) {} beat = null; } }
+function startBeat() {   // 110 a minute, inside the 100 to 120 that CPR needs
+  try { const AC = window.AudioContext || window.webkitAudioContext, ac = new AC(); const tick = () => { const o = ac.createOscillator(), g = ac.createGain(); o.frequency.value = 880; g.gain.setValueAtTime(.5, ac.currentTime); g.gain.exponentialRampToValueAtTime(.001, ac.currentTime + .08); o.connect(g).connect(ac.destination); o.start(); o.stop(ac.currentTime + .09); };
+    tick(); beat = { ac, t: setInterval(tick, 60000 / 110) }; } catch (e) {}
+}
+function textLocation(btn) {
+  const go = body => { location.href = 'sms:911&body=' + encodeURIComponent(body); };
+  if (!navigator.geolocation) return go('I need help. ');
+  const was = btn.textContent; btn.textContent = 'Finding you…';
+  navigator.geolocation.getCurrentPosition(p => { btn.textContent = was; const a = p.coords.latitude.toFixed(5) + ',' + p.coords.longitude.toFixed(5); go('I need help' + (live ? ' (' + live.c.name + ')' : '') + '. I am at ' + a + ' https://maps.apple.com/?q=' + a); },
+    () => { btn.textContent = was; go('I need help. My address: '); }, { enableHighAccuracy: true, timeout: 8000, maximumAge: 30000 });
+}
+function openCard(c, byVoice) {
+  stopBeat(); if (live) live.el.querySelectorAll('.ctl').forEach(x => x.remove());
+  $('hint') && $('hint').remove();
+  const d = document.createElement('div'); d.className = 'm a card'; const h = document.createElement('h4'); h.textContent = '🆘 ' + c.name; d.appendChild(h);
+  const link = (cls, href, t) => { const a = document.createElement('a'); a.className = cls; a.href = href; a.textContent = t; return a; };
+  if (c.call) d.appendChild(link('sos', 'tel:' + c.call, 'CALL ' + (c.call === '911' ? '911' : c.call === '988' ? '988 (or text it)' : 'POISON HELP 1-800-222-1222')));
+  const ol = document.createElement('ol'); c.steps.forEach(t => { const li = document.createElement('li'); li.textContent = t; ol.appendChild(li); }); d.appendChild(ol);
+  const row = document.createElement('div'); row.className = 'row ctl';
+  const b = (cls, t, fn) => { const x = document.createElement('button'); x.type = 'button'; x.className = cls; x.textContent = t; x.onclick = () => fn(x); row.appendChild(x); return x; };
+  b('btn', 'Done, next', () => step(1)); b('ghost', 'Repeat', () => step(0)); if (c.beat) b('ghost', '▶ CPR beat', x => { if (beat) { stopBeat(); x.textContent = '▶ CPR beat'; } else { startBeat(); x.textContent = '■ Stop beat'; } });
+  b('ghost', 'Text 911 my location', textLocation); b('ghost', 'Close', () => closeCard());
+  d.appendChild(row); const n = document.createElement('div'); n.className = 'small'; n.style.marginTop = '8px'; n.textContent = ageNote(c); d.appendChild(n);
+  $('log').appendChild(d); live = { c, i: 0, el: d, voice: !!byVoice }; step(0);
+}
+async function step(by) {
+  if (!live) return; const L = live; L.i += by;
+  if (L.i >= L.c.steps.length) { L.i = L.c.steps.length - 1; try { speechSynthesis.cancel(); } catch (e) {} await speak('Those are all the steps. Stay with it until help comes, and tell me if anything changes.'); return hear(L); }
+  if (L.i < 0) L.i = 0;
+  L.el.querySelectorAll('li').forEach((li, k) => { li.className = k < L.i ? 'did' : k === L.i ? 'now' : ''; });
+  L.el.querySelectorAll('li')[L.i].scrollIntoView({ block: 'center' }); status('Step ' + (L.i + 1) + ' of ' + L.c.steps.length + ' · say "next" or "repeat"');
+  await speak(L.c.steps[L.i]); hear(L);
+}
+function hear(L) { if (live === L && (L.voice || settings.hands) && !listening && !busy && !beat) setTimeout(() => { if (live === L && !listening) listen(); }, 300); }
+function closeCard() { stopBeat(); if (live) { live.el.querySelectorAll('.ctl').forEach(x => x.remove()); live = null; } try { speechSynthesis.cancel(); } catch (e) {} status('Ready'); }
+function cardCommand(t) {   // true when the words were for the open card
+  if (!live) return false; const s = t.trim().toLowerCase().replace(/[.!,]/g, '');
+  if (/^(next|done|ok(ay)?|did it|i did( it)?|yes|got it|what'?s next|next step|okay next|done next|continue)$/.test(s)) { step(1); return true; }
+  if (/^(repeat|again|say (that|it) again|what|repeat that)$/.test(s)) { step(0); return true; }
+  if (/^(back|go back|previous)$/.test(s)) { step(-1); return true; }
+  if (/^(stop|close|cancel|never ?mind|i'?m (ok|okay|fine)|we'?re (ok|okay)|false alarm)$/.test(s)) { closeCard(); return true; }
+  const other = /^cpr$/.test(s) ? CARDS.cards.find(c => c.id === 'cpr') : urgentCard(t); if (other && other !== live.c) { openCard(other, live.voice); return true; }
+  return false;
+}
+CARDS.cards.forEach(c => { const x = document.createElement('button'); x.type = 'button'; x.className = 'ghost'; x.textContent = c.name; x.onclick = () => { $('guideDlg').close(); openCard(c, false); }; $('guides').appendChild(x); });
+document.addEventListener('click', e => { if (e.target.closest && e.target.closest('[data-mind]')) { if ($('memDlg').open) $('memDlg').close(); $('mindDlg').showModal(); $('mindDlg').scrollTop = 0; } });
+$('mindClose').addEventListener('click', () => $('mindDlg').close()); $('guidesBtn').addEventListener('click', () => { $('mindDlg').close(); $('guideDlg').showModal(); }); $('guideClose').addEventListener('click', () => $('guideDlg').close());
+
 // ── asking: one automatic retry, clear codes, never a silent failure ──
 async function post(path, body, ms) {
   const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), ms || 45000);
@@ -236,6 +335,9 @@ async function post(path, body, ms) {
 }
 async function ask(text, img) {
   if (busy || !text.trim()) return;
+  if (cardCommand(text)) return;
+  const hot = !img && !live && urgentCard(text);
+  if (hot) { add('u', text); chat.push({ role: 'user', text }, { role: 'assistant', text: 'I opened the step-by-step guide "' + hot.name + '" and started with: ' + hot.steps[0] }); persist(); return openCard(hot, spokenAsk); }
   const local = localCommand(text);
   add('u', text, img);
   if (local) { add('a', local); chat.push({ role: 'user', text }, { role: 'assistant', text: local }); persist(); await speak(local); return after(); }
@@ -249,6 +351,7 @@ async function ask(text, img) {
   if (settings.loc) { const l = await where(); if (l) body.loc = l; }
   // NO SILENT WAIT: a question that needs a live search takes a few seconds, so AJ says so at once.
   if (/\b(today|tonight|now|latest|news|score|scores|weather|forecast|open|price|stock|game|traffic|near me|nearby|this week)\b/i.test(text) || img) sayPiece(img ? 'Let me look.' : 'Let me check.');
+  else if (/\b(landlord|lawyer|lawsuit|sue|court|tax(es)?|debt|mortgage|loan|insurance|invest\w*|medicine|should i|help me|plan)\b/i.test(text)) sayPiece('Let me think.');
   S.set('pending', { text, at: Date.now(), img: img ? 1 : 0 });   // finished on return if he leaves mid-answer
   body.stream = true;
   hiddenDuring = document.visibilityState === 'hidden';
@@ -328,7 +431,7 @@ function where() {
   return new Promise(res => { if (!navigator.geolocation) return res(null);
     navigator.geolocation.getCurrentPosition(p => { loc = { lat: +p.coords.latitude.toFixed(2), lon: +p.coords.longitude.toFixed(2), at: Date.now() }; res(loc); }, () => res(null), { timeout: 4000, maximumAge: 600000 }); });
 }
-function after() { if (settings.hands && !listening) setTimeout(listen, 400); }
+function after() { if ((settings.hands || (live && live.voice)) && !listening) setTimeout(listen, 400); }
 
 // ── listening: the glasses' microphones when connected ──
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -342,7 +445,7 @@ function listen() {
   rec.onerror = e => { if (e.error === 'not-allowed' || e.error === 'service-not-allowed') { settings.hands = false; S.set('settings', settings); hands(); add('e', 'The microphone is blocked. Allow it in Settings › Safari › Microphone (EG-MIC).'); } };
   rec.onend = () => { listening = false; $('talk').classList.remove('on'); $('talk').textContent = 'Talk';
     const t = finalText.trim();
-    if (t) { silentTries = 0; lastHeard = Date.now(); ask(t); }
+    if (t) { silentTries = 0; lastHeard = Date.now(); spokenAsk = true; ask(t); }
     // HANDS-FREE STAYS ON: it keeps listening through quiet for 3 minutes after he last spoke, then rests to save battery.
     else if (settings.hands && Date.now() - lastHeard < 180000) { silentTries++; setTimeout(listen, 250); }
     else { silentTries = 0; status(settings.hands ? 'Paused · tap Talk to go on' : 'Ready'); } };
@@ -376,7 +479,7 @@ document.addEventListener('visibilitychange', () => {
 function hands() { $('handsBtn').style.borderColor = settings.hands ? 'var(--acc)' : ''; $('handsBtn').title = settings.hands ? 'Hands-free on' : 'Hands-free off'; keepAwake(settings.hands); }
 
 $('talk').addEventListener('click', listen);
-$('form').addEventListener('submit', e => { e.preventDefault(); const t = $('text').value; $('text').value = ''; S.set('draft', ''); ask(t); });
+$('form').addEventListener('submit', e => { e.preventDefault(); const t = $('text').value; $('text').value = ''; S.set('draft', ''); spokenAsk = false; ask(t); });
 // HIS UNSENT WORDS STAY: what he was typing is there when he comes back.
 $('text').addEventListener('input', () => S.set('draft', $('text').value));
 $('text').value = S.get('draft', '');
@@ -435,7 +538,7 @@ async function check() {
 }
 window.addEventListener('online', check); window.addEventListener('offline', check);
 document.body.classList.toggle('big', settings.big);
-render(); hands(); check(); setTimeout(resume, 600); $('log').scrollTop = $('log').scrollHeight;
+render(); newsOnce(); hands(); check(); setTimeout(resume, 600); $('log').scrollTop = $('log').scrollHeight;
 // FIRST-RUN GUIDE (26 Dec, Joshua: "make sure he wont get stuck anywhere ... directed automatically").
 // In Safari it shows how to add AJ to the Home Screen (with "Use AJ here instead" so nothing blocks him);
 // in the Home Screen app it greets him once and lets him hear AJ in his glasses before he starts.
