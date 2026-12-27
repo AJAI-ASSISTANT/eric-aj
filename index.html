@@ -99,7 +99,7 @@ dialog select{background:#070a12;color:var(--txt);border:1px solid var(--line);b
  <div class="row" style="justify-content:flex-end;margin-top:12px"><button class="ghost" id="savedClose" type="button">Done</button></div>
 </dialog>
 <script>
-const VERSION = '1.4.2 (26 Dec 2026)';
+const VERSION = '1.4.3 (26 Dec 2026)';
 const RELAY = 'https://eric-aj-relay.moneydesk.workers.dev';
 const $ = id => document.getElementById(id);
 const S = { get: (k, d) => { try { const v = localStorage.getItem('eaj.' + k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } },
@@ -110,7 +110,22 @@ const settings = Object.assign({ speak: true, hands: false, ideas: true, loc: fa
 $('ver').textContent = 'Version ' + VERSION;
 
 // THE LINK CARRIES THE CODE: read from after # (never sent to a server), saved, wiped from the address bar.
-(() => { const m = /[#&]code=([A-Za-z0-9-]{16,64})/.exec(location.hash); if (m) { S.set('code', m[1]); window.history.replaceState(null, '', location.pathname); } })();
+// THE CODE MUST SURVIVE "ADD TO HOME SCREEN" (26 Dec). On iPhone a Home Screen app does NOT share Safari's storage,
+// so a code saved in Safari is gone when he opens the icon. So while in Safari the code stays in the address
+// (?k=...) and in the manifest's start_url, which is what the Home Screen icon is made from. Inside the Home
+// Screen app it is saved there and taken out of the address bar.
+(() => {
+  const m = /[#&?]code=([A-Za-z0-9-]{16,64})/.exec(location.hash) || /[?&]k=([A-Za-z0-9-]{16,64})/.exec(location.search);
+  if (m) S.set('code', m[1]);
+  const code = S.get('code', ''), standalone = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
+  if (standalone) { if (m) window.history.replaceState(null, '', location.pathname); return; }
+  if (!code) return;
+  const start = location.origin + location.pathname + '?k=' + code;
+  window.history.replaceState(null, '', location.pathname + '?k=' + code);
+  try { const man = { name: "Eric's AJ", short_name: 'AJ', start_url: start, scope: location.origin + location.pathname, display: 'standalone', background_color: '#05070d', theme_color: '#05070d',
+      icons: [{ src: location.origin + location.pathname + 'icon.png', sizes: '512x512', type: 'image/png' }] };
+    document.querySelector('link[rel=manifest]').href = URL.createObjectURL(new Blob([JSON.stringify(man)], { type: 'application/manifest+json' })); } catch (e) {}
+})();
 
 function status(t) { $('status').textContent = t; }
 function persist() { chat = chat.slice(-40); S.set('history', chat); }
