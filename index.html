@@ -213,6 +213,8 @@ async function ask(text, img) {
   if (!settings.ideas) body.messages[body.messages.length - 1].text += '\n(No "Idea:" suggestions, please.)';
   if (img) body.image = img;
   if (settings.loc) { const l = await where(); if (l) body.loc = l; }
+  // NO SILENT WAIT: a question that needs a live search takes a few seconds, so AJ says so at once.
+  if (/\b(today|tonight|now|latest|news|score|scores|weather|forecast|open|price|stock|game|traffic|near me|nearby|this week)\b/i.test(text) || img) sayPiece(img ? 'Let me look.' : 'Let me check.');
   S.set('pending', { text, at: Date.now(), img: img ? 1 : 0 });   // finished on return if he leaves mid-answer
   body.stream = true;
   hiddenDuring = document.visibilityState === 'hidden';
