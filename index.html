@@ -110,8 +110,8 @@ dialog select{background:#070a12;color:var(--txt);border:1px solid var(--line);b
 <dialog id="mindDlg">
  <h3 style="margin:0;font-size:22px">How AJ's mind works</h3>
  <p>Every question gets the same full brain. Three parts work together:</p>
- <p><b>1. The greatest minds.</b> AJ thinks with the methods of people like Einstein, da Vinci, Lincoln, Tesla and Sun Tzu, 40 ways of thinking in all. It doesn't pretend to be them. It uses how they solved problems, with today's facts.</p>
- <p><b>2. The council.</b> About 180 experts: doctors, lawyers, mechanics, chefs, coaches, pilots, money people, builders and more. The right ones join in for each question.</p>
+ <p><b>1. The greatest minds.</b> AJ thinks with the methods of people like Einstein, da Vinci, Marie Curie, Confucius, Mandela and Sun Tzu, 64 ways of thinking from all over the world. It doesn't pretend to be them. It uses how they solved problems, with today's facts.</p>
+ <p><b>2. The council.</b> More than 200 experts: doctors, lawyers, mechanics, chefs, coaches, pilots, money people, builders and more. The right ones join in for each question.</p>
  <p><b>3. The survival kit.</b> First aid, disasters, getting lost, finding water, signaling for help. The step-by-step guides open even with no signal.</p>
  <p style="margin-bottom:4px"><b>Ask it anything. For example:</b></p>
  <ul style="padding-left:20px;margin-top:4px">
@@ -152,7 +152,7 @@ dialog select{background:#070a12;color:var(--txt);border:1px solid var(--line);b
 </dialog>
 <script src="cards.js"></script>
 <script>
-const VERSION = '1.6.0 (26 Dec 2026)';
+const VERSION = '1.6.1 (26 Dec 2026)';
 const RELAY = 'https://eric-aj-relay.moneydesk.workers.dev';
 const $ = id => document.getElementById(id);
 const S = { get: (k, d) => { try { const v = localStorage.getItem('eaj.' + k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } },
@@ -269,7 +269,9 @@ function localCommand(t) {
 // voice ("next", "repeat", "back", "stop") or a tap. The phone itself places the call when he taps it.
 const CARDS = (window.AJ_CARDS || { cards: [], recheck_days: 90 });
 let live = null, beat = null;
-function urgentCard(t) { return CARDS.cards.find(c => { try { return new RegExp(c.urgent, 'i').test(t); } catch (e) { return false; } }) || null; }
+function urgentCard(t) { const h = CARDS.cards.filter(c => { try { return new RegExp(c.urgent, 'i').test(t); } catch (e) { return false; } });
+  const first = h.find(c => c.id === 'crisis' || c.id === 'choking-baby'); if (first) return first;
+  return h.length && !(CARDS.not_when && new RegExp(CARDS.not_when, 'i').test(t)) ? h[0] : null; }
 function ageNote(c) {
   if (c.stale) return 'The official source for this changed and it is being rechecked. Follow 911.';
   if (!c.checked) return 'General guidance. Follow 911 and local officials.';
